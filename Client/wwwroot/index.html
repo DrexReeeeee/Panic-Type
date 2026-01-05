@@ -1,0 +1,773 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Panic-Type Horror Terminal</title>
+    <base href="/" />
+    <link href="css/app.css" rel="stylesheet" />
+    <link href="PanicHorrorGame.Client.styles.css" rel="stylesheet" />
+     <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>👾</text></svg>">
+</head>
+<body>
+    <!-- Background Elements -->
+    <div class="pixel-bg"></div>
+    <div class="pixel-grid"></div>
+    <div class="pixel-static"></div>
+    
+    <!-- Hidden audio elements for looping sounds -->
+    <audio id="ambient-sound" loop>
+        <source src="/sounds/ambient.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="static-sound">
+        <source src="/sounds/static.mp3" type="audio/mpeg">
+    </audio>
+    <audio id="glitch-sound">
+        <source src="/sounds/glitch.mp3" type="audio/mpeg">
+    </audio>
+    
+    <div id="app">Loading...</div>
+
+    <div id="blazor-error-ui">
+        An unhandled error has occurred.
+        <a href="" class="reload">Reload</a>
+        <a class="dismiss">🗙</a>
+    </div>
+    
+    <script src="_framework/blazor.webassembly.js"></script>
+
+    <script>
+    // Audio elements
+    let ambientSound = document.getElementById('ambient-sound');
+    let staticSound = document.getElementById('static-sound');
+    let glitchSound = document.getElementById('glitch-sound');
+    let heartbeatPlaying = false;
+    let ambientPlaying = false;
+    let currentVHSVideo = null;
+    let userInteracted = false;
+    
+    // Initialize ambient sound
+    if (ambientSound) {
+        ambientSound.volume = 0.4;
+        ambientPlaying = false;
+    }
+    
+    // Start ambient sound when user interacts with page
+    function startAmbientSound() {
+        if (ambientSound && !ambientPlaying) {
+            try {
+                ambientSound.currentTime = 0;
+                ambientSound.play().then(() => {
+                    ambientPlaying = true;
+                    console.log("Ambient sound started successfully");
+                }).catch(e => {
+                    console.log("Ambient sound play failed, will start on user interaction:", e);
+                });
+            } catch (e) {
+                console.log("Ambient sound error:", e);
+            }
+        }
+    }
+    
+    // Listen for user interaction to enable audio
+    document.addEventListener('click', function() {
+        if (!userInteracted) {
+            userInteracted = true;
+            console.log("User interacted, starting ambient sound");
+            startAmbientSound();
+        }
+    });
+    
+    // Also start on key press
+    document.addEventListener('keydown', function() {
+        if (!userInteracted) {
+            userInteracted = true;
+            console.log("User interacted (keydown), starting ambient sound");
+            startAmbientSound();
+        }
+    });
+    
+    
+    // FIXED: Function to pause only ambient music
+    function pauseAmbientMusic() {
+        console.log("Pausing ambient music only");
+        if (ambientSound && ambientPlaying) {
+            ambientSound.pause();
+            ambientPlaying = false;
+            console.log("Ambient music paused");
+        }
+    }
+    
+    // FIXED: Function to resume ambient music
+    function resumeAmbientMusic() {
+        console.log("Attempting to resume ambient music");
+        if (ambientSound && !ambientPlaying && userInteracted) {
+            ambientSound.play().then(() => {
+                ambientPlaying = true;
+                console.log("Ambient music resumed successfully");
+            }).catch(e => {
+                console.log("Failed to resume ambient music:", e);
+                // Try again after a short delay
+                setTimeout(() => {
+                    if (ambientSound && !ambientPlaying) {
+                        ambientSound.play().catch(e2 => {
+                            console.log("Second attempt also failed:", e2);
+                        });
+                        ambientPlaying = true;
+                    }
+                }, 500);
+            });
+        }
+    }
+    
+    function toggleAmbient(enabled) {
+        if (ambientSound) {
+            if (enabled) {
+                if (!ambientPlaying) {
+                    ambientSound.play().catch(e => console.log("Ambient play failed:", e));
+                    ambientPlaying = true;
+                }
+            } else {
+                if (ambientPlaying) {
+                    ambientSound.pause();
+                    ambientPlaying = false;
+                }
+            }
+        }
+    }
+
+    // Audio functions
+    function playJumpscare() {
+        try {
+            // Stop ambient music during jumpscare
+            pauseAmbientMusic();
+            
+            stopHeartbeat();
+            var audio = new Audio('/sounds/jumpscare.mp3');
+            audio.volume = 0.9;
+            audio.play().catch(e => console.log("Jumpscare play failed:", e));
+            
+            // Trigger static effect
+            setTimeout(() => {
+                playStatic(0.6);
+            }, 200);
+            
+            // Resume ambient after jumpscare (after a delay)
+            setTimeout(() => {
+                if (userInteracted) {
+                    resumeAmbientMusic();
+                }
+            }, 3000);
+        } catch (e) {
+            console.log("Jumpscare audio error:", e);
+        }
+    }
+
+    function playErrorAudio() {
+        try {
+            stopHeartbeat();
+            var audio = new Audio('/sounds/error.mp3');
+            audio.volume = 0.7;
+            audio.play().catch(e => console.log("Error audio play failed:", e));
+            
+            // Play glitch sound
+            setTimeout(() => {
+                playGlitch(0.5);
+            }, 100);
+        } catch (e) {
+            console.log("Error audio error:", e);
+        }
+    }
+
+    function playMemeAudio() {
+        try {
+            var audio = new Audio('/sounds/six-seven.mp3');
+            audio.volume = 0.8;
+            audio.play().catch(e => console.log("Meme audio play failed:", e));
+        } catch (e) {
+            console.log("Meme audio error:", e);
+        }
+    }
+
+    function playKeypress() {
+        try {
+            var audio = new Audio('/sounds/keypress.mp3');
+            audio.volume = 0.3;
+            audio.play().catch(e => console.log("Keypress audio play failed:", e));
+        } catch (e) {
+            console.log("Keypress audio error:", e);
+        }
+    }
+
+    function playHeartbeat() {
+        if (heartbeatPlaying) return;
+        
+        try {
+            heartbeatPlaying = true;
+            var audio = new Audio('/sounds/heartbeat.mp3');
+            audio.volume = 0.5;
+            audio.play().catch(e => {
+                console.log("Heartbeat audio play failed:", e);
+                heartbeatPlaying = false;
+            });
+            
+            audio.onended = function() {
+                heartbeatPlaying = false;
+            };
+        } catch (e) {
+            console.log("Heartbeat audio error:", e);
+            heartbeatPlaying = false;
+        }
+    }
+    
+    function playStatic(volume = 0.4) {
+        try {
+            if (staticSound) {
+                staticSound.currentTime = 0;
+                staticSound.volume = volume;
+                staticSound.play().catch(e => console.log("Static audio play failed:", e));
+            }
+        } catch (e) {
+            console.log("Static audio error:", e);
+        }
+    }
+    
+    function playGlitch(volume = 0.3) {
+        try {
+            if (glitchSound) {
+                glitchSound.currentTime = 0;
+                glitchSound.volume = volume;
+                glitchSound.play().catch(e => console.log("Glitch audio play failed:", e));
+            }
+        } catch (e) {
+            console.log("Glitch audio error:", e);
+        }
+    }
+    
+    function stopHeartbeat() {
+        heartbeatPlaying = false;
+    }
+    
+    function stopAllAudio() {
+        heartbeatPlaying = false;
+        ambientPlaying = false;
+        
+        try {
+            const audioElements = document.querySelectorAll('audio');
+            audioElements.forEach(audio => {
+                audio.pause();
+                audio.currentTime = 0;
+            });
+        } catch (e) {
+            console.log("Error stopping audio:", e);
+        }
+    }
+
+    // FIXED: VHS Video Functions with proper audio control
+    function playVHSVideo(videoSrc) {
+        try {
+            console.log("Playing VHS video:", videoSrc, "Ambient playing:", ambientPlaying);
+            
+            // Pause ambient music before playing video
+            pauseAmbientMusic();
+            
+            // Clean up any existing video first
+            stopVHSVideo();
+            
+            // Find the video element that Blazor created
+            const vhsVideoElement = document.querySelector('.vhs-video');
+            
+            if (vhsVideoElement) {
+                console.log("Found VHS video element:", vhsVideoElement);
+                currentVHSVideo = vhsVideoElement;
+                
+                // Set video source
+                vhsVideoElement.src = videoSrc;
+                vhsVideoElement.load();
+                
+                // Set up event listener for when video ends
+                vhsVideoElement.onended = function() {
+                    console.log("VHS video ended");
+                    // Resume ambient music after video ends
+                    resumeAmbientMusic();
+                    
+                    // Notify Blazor that video completed
+                    if (window.Blazor) {
+                        setTimeout(() => {
+                            try {
+                                DotNet.invokeMethodAsync('PanicHorrorGame.Client', 'OnVHSCompleted');
+                            } catch (e) {
+                                console.log("Error invoking OnVHSCompleted:", e);
+                            }
+                        }, 100);
+                    }
+                };
+                
+                // Set up error handler
+                vhsVideoElement.onerror = function(e) {
+                    console.log("VHS video error:", e);
+                    console.log("Video source attempted:", videoSrc);
+                    
+                    // Resume ambient music on error
+                    resumeAmbientMusic();
+                    
+                    // Try to skip the video if it fails to load
+                    setTimeout(() => {
+                        if (window.Blazor) {
+                            try {
+                                DotNet.invokeMethodAsync('PanicHorrorGame.Client', 'OnVHSCompleted');
+                            } catch (e) {
+                                console.log("Could not notify of video error:", e);
+                            }
+                        }
+                    }, 1000);
+                };
+                
+                // Wait a bit for the video to load, then try to play
+                setTimeout(() => {
+                    vhsVideoElement.play().then(() => {
+                        console.log("VHS video playing successfully");
+                    }).catch(e => {
+                        console.log("VHS video autoplay prevented:", e);
+                        // Show skip button or instructions
+                        const skipBtn = document.querySelector('.vhs-skip-btn');
+                        if (skipBtn) {
+                            skipBtn.style.display = 'block';
+                            skipBtn.textContent = 'CLICK TO PLAY VIDEO';
+                            skipBtn.onclick = function() {
+                                vhsVideoElement.play().catch(err => {
+                                    console.log("Manual play also failed:", err);
+                                    // Resume ambient on play failure
+                                    resumeAmbientMusic();
+                                    // Skip the video
+                                    if (window.Blazor) {
+                                        try {
+                                            DotNet.invokeMethodAsync('PanicHorrorGame.Client', 'OnVHSCompleted');
+                                        } catch (e) {}
+                                    }
+                                });
+                            };
+                        }
+                    });
+                }, 100);
+            } else {
+                console.log("VHS video element not found! Creating one...");
+                // Fallback: create a video element
+                const video = document.createElement('video');
+                video.className = 'vhs-video';
+                video.style.position = 'fixed';
+                video.style.top = '50%';
+                video.style.left = '50%';
+                video.style.transform = 'translate(-50%, -50%)';
+                video.style.width = '70%';
+                video.style.height = '60%';
+                video.style.maxWidth = '700px';
+                video.style.maxHeight = '500px';
+                video.style.objectFit = 'contain';
+                video.style.zIndex = '1001';
+                video.controls = false;
+                video.preload = 'auto';
+                document.body.appendChild(video);
+                
+                currentVHSVideo = video;
+                video.src = videoSrc;
+                video.load();
+                
+                video.onended = function() {
+                    resumeAmbientMusic();
+                    
+                    if (window.Blazor) {
+                        try {
+                            DotNet.invokeMethodAsync('PanicHorrorGame.Client', 'OnVHSCompleted');
+                        } catch (e) {}
+                    }
+                };
+                
+                video.play().catch(e => {
+                    console.log("Fallback video play failed:", e);
+                    resumeAmbientMusic();
+                    setTimeout(() => {
+                        if (window.Blazor) {
+                            try {
+                                DotNet.invokeMethodAsync('PanicHorrorGame.Client', 'OnVHSCompleted');
+                            } catch (e) {}
+                        }
+                    }, 2000);
+                });
+            }
+        } catch (e) {
+            console.log("VHS video error:", e);
+            resumeAmbientMusic();
+            setTimeout(() => {
+                if (window.Blazor) {
+                    try {
+                        DotNet.invokeMethodAsync('PanicHorrorGame.Client', 'OnVHSCompleted');
+                    } catch (e) {}
+                }
+            }, 1000);
+        }
+    }
+
+    function stopVHSVideo() {
+        try {
+            console.log("Stopping VHS video");
+            
+            // Resume ambient music when video is stopped/skipped
+            resumeAmbientMusic();
+            
+            if (currentVHSVideo) {
+                currentVHSVideo.pause();
+                currentVHSVideo.currentTime = 0;
+                currentVHSVideo.src = '';
+                currentVHSVideo = null;
+            }
+            
+            // Also try to find and stop any video with vhs-video class
+            const allVideos = document.querySelectorAll('.vhs-video');
+            allVideos.forEach(video => {
+                video.pause();
+                video.currentTime = 0;
+                video.src = '';
+            });
+            
+            // Remove any dynamically created video
+            const dynamicVideo = document.querySelector('video[style*="fixed"]');
+            if (dynamicVideo && dynamicVideo.parentNode) {
+                dynamicVideo.parentNode.removeChild(dynamicVideo);
+            }
+        } catch (e) {
+            console.log("Error stopping VHS:", e);
+        }
+    }
+
+    // Horror entity movement
+    function updateEntityPosition(approachLevel) {
+        const entity = document.getElementById('horror-entity');
+        if (!entity) {
+            console.log("Entity not found");
+            return;
+        }
+        
+        // Remove all existing approach classes
+        const classes = entity.className.split(' ');
+        const newClasses = classes.filter(cls => !cls.startsWith('entity-level-'));
+        entity.className = newClasses.join(' ') + ' horror-entity';
+        
+        // Add appropriate approach class
+        entity.classList.add(`entity-level-${approachLevel}`);
+        
+        console.log("Entity moved to level:", approachLevel);
+        
+        // Add screen shake on higher levels
+        if (approachLevel >= 4) {
+            document.body.style.animation = 'screenShake 0.5s';
+            setTimeout(() => {
+                document.body.style.animation = '';
+            }, 500);
+            
+            // Play error sound when entity gets close
+            if (approachLevel >= 5) {
+                playErrorAudio();
+            }
+        }
+        
+        // Play static effect for entity approach
+        if (approachLevel >= 2) {
+            playStatic(0.3);
+        }
+    }
+
+    // Add screen shake animation
+    const style = document.createElement('style');
+    style.textContent = `
+        @keyframes screenShake {
+            0%, 100% { transform: translateX(0); }
+            10%, 30%, 50%, 70%, 90% { transform: translateX(-5px); }
+            20%, 40%, 60%, 80% { transform: translateX(5px); }
+        }
+        
+        @keyframes intenseShake {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            10% { transform: translate(-10px, -5px) rotate(-1deg); }
+            20% { transform: translate(10px, 5px) rotate(1deg); }
+            30% { transform: translate(-8px, -8px) rotate(0deg); }
+            40% { transform: translate(8px, 8px) rotate(1deg); }
+            50% { transform: translate(-5px, -5px) rotate(-1deg); }
+            60% { transform: translate(5px, 5px) rotate(0deg); }
+            70% { transform: translate(-3px, -3px) rotate(1deg); }
+            80% { transform: translate(3px, 3px) rotate(-1deg); }
+            90% { transform: translate(-2px, -2px) rotate(0deg); }
+        }
+        
+        /* VHS Video specific styles - SMALLER SIZE */
+        .vhs-video {
+            width: 70% !important;
+            height: 60% !important;
+            max-width: 700px !important;
+            max-height: 500px !important;
+            object-fit: contain !important;
+            filter: sepia(0.5) contrast(1.2) brightness(0.9);
+            display: block !important;
+        }
+        
+        .vhs-overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: #000;
+            z-index: 1000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .vhs-container {
+            position: relative;
+            width: 80%;
+            max-width: 800px;
+            background: #000;
+            border: 3px solid #ff0000;
+            box-shadow: 0 0 50px rgba(255, 0, 0, 0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .vhs-static-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(0, 0, 0, 0.15) 0px,
+                rgba(0, 0, 0, 0.15) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+            pointer-events: none;
+            animation: vhsStatic 0.1s infinite;
+        }
+
+        .vhs-tracking-lines {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(
+                to bottom,
+                transparent 50%,
+                rgba(255, 0, 0, 0.1) 50%
+            );
+            background-size: 100% 4px;
+            pointer-events: none;
+            animation: vhsDrift 10s linear infinite;
+        }
+
+        .vhs-date-display {
+            position: absolute;
+            top: 10px;
+            left: 10px;
+            color: #ff0000;
+            font-family: 'Courier New', monospace;
+            font-size: 12px;
+            text-shadow: 0 0 5px #ff0000;
+            z-index: 1002;
+        }
+
+        .vhs-skip-btn {
+            position: absolute;
+            bottom: 20px;
+            right: 20px;
+            background: rgba(255, 0, 0, 0.3);
+            color: #fff;
+            border: 1px solid #ff0000;
+            padding: 8px 16px;
+            cursor: pointer;
+            font-family: 'Courier New', monospace;
+            transition: all 0.3s;
+            z-index: 1002;
+        }
+
+        .vhs-skip-btn:hover {
+            background: rgba(255, 0, 0, 0.7);
+        }
+
+        @keyframes vhsStatic {
+            0% { opacity: 0.1; }
+            50% { opacity: 0.3; }
+            100% { opacity: 0.1; }
+        }
+        
+        @keyframes vhsDrift {
+            0% { transform: translateY(0); }
+            100% { transform: translateY(100%); }
+        }
+        
+        /* Day Complete Screen */
+        .day-complete-screen {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient(circle, #000 0%, #1a0000 100%);
+            z-index: 900;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .day-complete-overlay {
+            position: absolute;
+            width: 100%;
+            height: 100%;
+            background: repeating-linear-gradient(
+                0deg,
+                rgba(255, 0, 0, 0.05) 0px,
+                rgba(255, 0, 0, 0.05) 1px,
+                transparent 1px,
+                transparent 2px
+            );
+        }
+
+        .day-complete-container {
+            position: relative;
+            background: rgba(0, 0, 0, 0.8);
+            border: 3px solid #ff0000;
+            padding: 40px;
+            width: 80%;
+            max-width: 600px;
+            text-align: center;
+            box-shadow: 0 0 100px rgba(255, 0, 0, 0.3);
+        }
+
+        .day-complete-title {
+            font-size: 48px;
+            color: #ff0000;
+            margin-bottom: 30px;
+            text-transform: uppercase;
+            letter-spacing: 5px;
+        }
+
+        .day-stats {
+            margin: 30px 0;
+            border-top: 1px solid #ff0000;
+            border-bottom: 1px solid #ff0000;
+            padding: 20px 0;
+        }
+
+        .day-stat {
+            display: flex;
+            justify-content: space-between;
+            margin: 10px 0;
+            color: #fff;
+            font-family: 'Courier New', monospace;
+            font-size: 18px;
+        }
+
+        .stat-label {
+            color: #ff6666;
+        }
+
+        .stat-value {
+            color: #fff;
+            font-weight: bold;
+        }
+
+        .day-warning {
+            color: #ff6666;
+            font-family: 'Courier New', monospace;
+            font-size: 14px;
+            margin: 30px 0;
+            text-align: left;
+            line-height: 1.6;
+            border-left: 2px solid #ff0000;
+            padding-left: 20px;
+        }
+
+        .continue-day-btn {
+            background: linear-gradient(45deg, #ff0000, #990000);
+            color: #fff;
+            border: none;
+            padding: 15px 40px;
+            font-size: 18px;
+            font-family: 'Courier New', monospace;
+            cursor: pointer;
+            transition: all 0.3s;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+            margin-top: 20px;
+        }
+
+        .continue-day-btn:hover {
+            background: linear-gradient(45deg, #ff3333, #cc0000);
+            box-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+        }
+
+        /* Day Indicator */
+        .day-indicator {
+            color: #ff0000 !important;
+            text-shadow: 0 0 10px rgba(255, 0, 0, 0.5);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 0.7; }
+            50% { opacity: 1; }
+            100% { opacity: 0.7; }
+        }
+    `;
+    document.head.appendChild(style);
+
+    // Fullscreen toggle
+    function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+            document.documentElement.requestFullscreen().catch(err => {
+                console.log(`Error attempting to enable fullscreen: ${err.message}`);
+            });
+        } else {
+            if (document.exitFullscreen) {
+                document.exitFullscreen();
+            }
+        }
+    }
+
+    // Prevent tab key in input
+    window.preventTabKey = (element) => {
+        if (element && element.addEventListener) {
+            element.addEventListener('keydown', function(e) {
+                if (e.key === 'Tab') {
+                    e.preventDefault();
+                    return false;
+                }
+            });
+        }
+    };
+
+    // Export functions
+    window.playJumpscare = playJumpscare;
+    window.playErrorAudio = playErrorAudio;
+    window.playMemeAudio = playMemeAudio;
+    window.playKeypress = playKeypress;
+    window.playHeartbeat = playHeartbeat;
+    window.playStatic = playStatic;
+    window.playGlitch = playGlitch;
+    window.updateEntityPosition = updateEntityPosition;
+    window.toggleFullscreen = toggleFullscreen;
+    window.stopAllAudio = stopAllAudio;
+    window.toggleAmbient = toggleAmbient;
+    window.stopHeartbeat = stopHeartbeat;
+    window.playVHSVideo = playVHSVideo;
+    window.stopVHSVideo = stopVHSVideo;
+    window.pauseAmbientMusic = pauseAmbientMusic; 
+    window.resumeAmbientMusic = resumeAmbientMusic; 
+    
+    console.log("Enhanced Pixel Art Horror Terminal - Fixed Ambient Control loaded");
+    </script>
+</body>
+</html>

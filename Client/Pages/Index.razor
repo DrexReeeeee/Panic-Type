@@ -1,0 +1,175 @@
+﻿@page "/"
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Panic-Type Horror Terminal</PageTitle>
+
+
+<div class="horror-start">
+    <div class="start-screen">
+        <div class="terminal-header">
+            <div class="scan-line"></div>
+            <div class="glitch" data-text="PANIC-TYPE HORROR TERMINAL">PANIC-TYPE HORROR TERMINAL</div>
+            <div class="subtitle">SYSTEM_INIT // HAUNTED_AI_AWAKENING.EXE</div>
+        </div>
+
+        <div class="story-section">
+            <p class="story-line">> You are cybersecurity intern #@(new Random().Next(1000,9999))</p>
+            <p class="story-line">> Assigned to abandoned Neutrinos Research Facility</p>
+            <p class="story-line">> System logs indicate rogue AI experiment: COGNITO-7 active</p>
+            <p class="story-line">> Type commands to maintain firewall integrity</p>
+            <p class="story-line">> Failure = SYSTEM_BREACH = TERMINATION</p>
+        </div>
+
+        <div class="game-mode-selector">
+            <h3 class="mode-title">> SELECT OPERATION MODE</h3>
+            <div class="mode-buttons">
+                <button class="mode-btn solo" @onclick="StartSolo">
+                    <span class="mode-label">SOLO INFILTRATION</span>
+                    <span class="mode-desc">Single player survival</span>
+                </button>
+                <button class="mode-btn multiplayer" @onclick="StartMultiplayer">
+                    <span class="mode-label">MULTI-AGENT OPS</span>
+                    <span class="mode-desc">3-10 agents (coming soon)</span>
+                </button>
+             
+            </div>
+        </div>
+
+        <div class="instructions">
+            <h3 class="inst-title">> SURVIVAL PROTOCOLS</h3>
+            <ul class="inst-list">
+                <li><span class="inst-cmd">[ACCURACY]</span> Type EXACT commands - case sensitive</li>
+                <li><span class="inst-cmd">[TIMER]</span> Each round accelerates by 15%</li>
+                <li><span class="inst-cmd">[GLITCH]</span> Mistakes trigger AI manifestations</li>
+                <li><span class="inst-cmd">[MEME_6-7]</span> Random cognitive disruption events</li>
+                <li><span class="inst-cmd">[MULTIPLAYER]</span> Witness other agents' failures</li>
+            </ul>
+        </div>
+
+        <div class="warning-panel">
+            <p class="warning">⚠️ AUDIO REQUIRED FOR FULL COGNITIVE IMMERSION</p>
+            <p class="warning">⚠️ HEADPHONES RECOMMENDED FOR BINAURAL THREATS</p>
+            <p class="warning-sub">System recommends: Heart rate monitor disabled</p>
+        </div>
+
+        @if (showPlayerSetup)
+        {
+            <div class="landing-player-setup">
+                <input @bind="playerName" 
+                       @bind:event="oninput" 
+                       placeholder="ENTER AGENT CODENAME" 
+                       class="landing-agent-input" 
+                       @onkeydown="HandleKeyPress" />
+                <button class="landing-confirm-btn" @onclick="ConfirmSetup">CONFIRM IDENTITY</button>
+            </div>
+        }
+    </div>
+
+    <!-- Credits Section -->
+    <div class="credits">
+        <div class="credits-title">SYSTEM CREDITS</div>
+        <div class="credit-separator"></div>
+        <div class="credit-item">
+            <span class="credit-label">DEVELOPER:</span>
+            <span class="credit-name">Rez.dev</span>
+        </div>
+        <div class="credit-item">
+            <span class="credit-label">ARTIST:</span>
+            <span class="credit-name">Dandanoo</span>
+        </div>
+        <div class="credit-separator"></div>
+        <div class="credit-footer">
+            PANIC-TYPE HORROR TERMINAL v1.0
+        </div>
+    </div>
+</div>
+
+@code {
+    private bool showPlayerSetup = false;
+    private string playerName = "";
+    private bool hasAutoReloaded = false;
+
+    private async Task StartSolo()
+    {
+        if (string.IsNullOrWhiteSpace(playerName))
+        {
+            showPlayerSetup = true;
+            StateHasChanged();
+            return;
+        }
+        await JS.InvokeVoidAsync("localStorage.setItem", "agentName", playerName);
+        Navigation.NavigateTo("/typing");
+    }
+
+    private void StartMultiplayer()
+    {
+        Navigation.NavigateTo("/lobby");
+    }
+
+    private void NavigateToLeaderboard()
+    {
+        Navigation.NavigateTo("/leaderboard");
+    }
+
+    private async Task ConfirmSetup()
+    {
+        if (!string.IsNullOrWhiteSpace(playerName))
+        {
+            await StartSolo();
+        }
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        var storedName = await JS.InvokeAsync<string>("localStorage.getItem", "agentName");
+        if (!string.IsNullOrEmpty(storedName))
+        {
+            playerName = storedName;
+        }
+        
+        // Check if this is first visit and needs auto-reload for audio autoplay
+        var hasVisited = await JS.InvokeAsync<string>("localStorage.getItem", "hasVisited");
+        if (string.IsNullOrEmpty(hasVisited))
+        {
+            // First visit - mark it and trigger subtle reload
+            await JS.InvokeVoidAsync("localStorage.setItem", "hasVisited", "true");
+            hasAutoReloaded = true;
+        }
+        
+        await base.OnInitializedAsync();
+    }
+
+    private async Task HandleKeyPress(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter")
+        {
+            ConfirmSetup();
+        }
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender)
+        {
+            var storedName = await JS.InvokeAsync<string>("localStorage.getItem", "agentName");
+            if (!string.IsNullOrEmpty(storedName))
+            {
+                playerName = storedName;
+                StateHasChanged();
+            }
+            
+            // AUTO-RELOAD WORKAROUND: If first visit, perform a subtle reload to enable audio autoplay
+            if (hasAutoReloaded)
+            {
+                await Task.Delay(100); // Small delay to ensure page is rendered
+                await JS.InvokeVoidAsync("performSubtleReload");
+            }
+            else
+            {
+                // Normal flow - try to start ambient sound
+                await JS.InvokeVoidAsync("startAmbientOnLoad");
+            }
+        }
+    }
+}

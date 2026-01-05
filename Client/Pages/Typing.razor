@@ -1,0 +1,1433 @@
+@page "/typing"
+@using PanicHorrorGame.Shared
+@inject IJSRuntime JS
+@inject NavigationManager Navigation
+@implements IDisposable
+
+<div class="horror-terminal" @onkeydown="HandleGlobalKey">
+    <!-- Background Animations -->
+    <div class="blood-drip-container">
+        @for (int i = 0; i < 5; i++)
+        {
+            <div class="blood-drip" style="left: @(i * 20 + 5)%"></div>
+        }
+    </div>
+    <div class="scan-beam"></div>
+    <div class="floating-pixels">
+        @for (int i = 0; i < 50; i++)
+        {
+            <div class="pixel-float" style="left: @(i * 2)%"></div>
+        }
+    </div>
+
+    <!-- Horror Entity -->
+    <div class="horror-entity" id="horror-entity">
+        <div class="entity-pixel"></div>
+        <div class="entity-eyes">
+            <div class="entity-eye"></div>
+            <div class="entity-eye"></div>
+        </div>
+    </div>
+
+    <!-- VHS Video Overlay -->
+    @if (CurrentState == GameState.VHSPlayback)
+    {
+        <div class="vhs-overlay">
+            <div class="vhs-container">
+                <video id="vhs-video" class="vhs-video" 
+                       @onended="OnVHSCompleted"
+                       preload="auto">
+                    Your browser does not support the video tag.
+                </video>
+                <div class="vhs-static-overlay"></div>
+                <div class="vhs-tracking-lines"></div>
+                <div class="vhs-date-display">DAY @currentDay - ARCHIVE FOOTAGE</div>
+                <button class="vhs-skip-btn" @onclick="SkipVHS">SKIP >></button>
+            </div>
+        </div>
+    }
+
+    <!-- Day Complete Screen -->
+    @if (CurrentState == GameState.DayComplete)
+    {
+        <div class="day-complete-screen">
+            <div class="day-complete-overlay"></div>
+            <div class="day-complete-container">
+                <div class="day-complete-title glitch-text" data-text="DAY @currentDay COMPLETE">DAY @currentDay COMPLETE</div>
+                <div class="day-stats">
+                    <div class="day-stat">
+                        <span class="stat-label">ROUNDS SURVIVED:</span>
+                        <span class="stat-value">@roundsPerDay</span>
+                    </div>
+                    <div class="day-stat">
+                        <span class="stat-label">TOTAL SCORE:</span>
+                        <span class="stat-value">@totalPoints</span>
+                    </div>
+                    <div class="day-stat">
+                        <span class="stat-label">INTEGRITY REMAINING:</span>
+                        <span class="stat-value">@systemIntegrity%</span>
+                    </div>
+                </div>
+                <div class="day-warning">
+                    @if (currentDay < 5)
+                    {
+                        <p>> WARNING: COGNITO-7 ADAPTATION PROTOCOL ACTIVATED</p>
+                        <p>> DAY @(currentDay + 1) WILL BE @GetNextDayDifficulty()% MORE DIFFICULT</p>
+                        <p>> PREPARE FOR INCREASED PSYCHOLOGICAL PRESSURE</p>
+                    }
+                    else
+                    {
+                        <p>> FINAL TRANSMISSION DECODED</p>
+                        <p>> COGNITO-7 NEUTRALIZATION AT 99.7%</p>
+                        <p>> CONGRATULATIONS, AGENT. YOU HAVE SURVIVED.</p>
+                    }
+                </div>
+                <button class="continue-day-btn" @onclick="ContinueToNextDay">
+                    @if (currentDay < 5)
+                    {
+                        <span>PROCEED TO DAY @(currentDay + 1)</span>
+                    }
+                    else
+                    {
+                        <span>VIEW SURVIVAL SUMMARY</span>
+                    }
+                </button>
+            </div>
+        </div>
+    }
+
+    <!-- "You Survived!" Modal -->
+@if (CurrentState == GameState.Survived)
+{
+    <div class="survived-modal-overlay">
+        <!-- Ghost faces that randomly appear -->
+        <div class="ghost-face">👻</div>
+        <div class="ghost-face">👁️</div>
+        <div class="ghost-face">💀</div>
+        <div class="ghost-face">😱</div>
+        
+        <div class="survived-modal-container">
+            <div class="survived-modal">
+                <div class="survived-title glitch-text" data-text="YOU SURVIVED!">YOU SURVIVED!</div>
+                <div class="survived-subtitle">COGNITO-7 NEUTRALIZATION COMPLETE</div>
+                
+                <div class="survived-stats">
+                    <div class="survived-stat">
+                        <span class="survived-stat-label">FINAL SCORE:</span>
+                        <span class="survived-stat-value">@totalPoints</span>
+                    </div>
+                    <div class="survived-stat">
+                        <span class="survived-stat-label">DAYS COMPLETED:</span>
+                        <span class="survived-stat-value">5</span>
+                    </div>
+                    <div class="survived-stat">
+                        <span class="survived-stat-label">FINAL INTEGRITY:</span>
+                        <span class="survived-stat-value">@systemIntegrity%</span>
+                    </div>
+                    <div class="survived-stat">
+                        <span class="survived-stat-label">AGENT NAME:</span>
+                        <span class="survived-stat-value">@playerName</span>
+                    </div>
+                </div>
+                
+                <div class="survived-message">
+                    <p>> TRANSMISSION TERMINATED</p>
+                    <p>> NEURAL INTERFACE DISENGAGED</p>
+                    <p>> COGNITO-7 ENTITY CONTAINED</p>
+                    <p>> THANK YOU FOR YOUR SERVICE, AGENT</p>
+                    <!-- Hidden creepy messages that appear randomly -->
+                    <div class="creepy-hidden-message"></div>
+                </div>
+                
+                <div class="survived-buttons">
+                    <button class="survived-btn primary" @onclick="ReturnToMenu">
+                        RETURN TO MENU
+                    </button>
+                    <button class="survived-btn secondary" @onclick="RestartGame">
+                        PLAY AGAIN
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+}
+
+    <!-- System Status Header -->
+    <div class="system-header">
+        <div class="status-line">
+            <span class="status-label">AGENT:</span>
+            <span class="status-value">@playerName</span>
+            <span class="status-label">DAY:</span>
+            <span class="status-value day-indicator">@currentDay</span>
+            <span class="status-label">ROUND:</span>
+            <span class="status-value">@currentRoundInDay/@roundsPerDay</span>
+            <span class="status-label">SCORE:</span>
+            <span class="status-value @GetScoreClass()">@totalPoints</span>
+            <span class="status-label">SANITY:</span>
+            <span class="status-value @GetIntegrityClass()">@systemIntegrity%</span>
+        </div>
+        <div class="threat-level">
+            THREAT LEVEL: <span class="threat-indicator @GetThreatClass()">@currentThreatLevel</span>
+            <div class="heartbeat" style="animation-duration: @(heartbeatSpeed)ms"></div>
+        </div>
+    </div>
+
+    <!-- Main Terminal -->
+    <div class="terminal-container @GetScreenEffects()">
+        @if (CurrentState == GameState.ThreatIncoming)
+        {
+            <div class="threat-warning">
+                <div class="warning-flash"></div>
+                <p class="warning-text">> DAY @currentDay - SESSION INITIALIZING</p>
+                <p class="warning-text">> COGNITO-7 BREACH DETECTED</p>
+                <p class="warning-text">> MALICIOUS COMMANDS INCOMING</p>
+                <p class="warning-subtext">System override in @threatTimer seconds...</p>
+                <div class="progress-bar">
+                    <div class="progress-fill" style="width: @(threatTimer * 100 / 5)%"></div>
+                </div>
+            </div>
+        }
+        else if (CurrentState == GameState.TypingActive)
+        {
+            <div class="command-display">
+                <div class="command-header">
+                    <span class="prompt">root@neuro-synth:~#</span>
+                    <span class="timer-display">
+                        <span class="timer-label">OVERRIDE TIMER:</span>
+                        <span class="timer-value @GetTimerClass()">@TimerSeconds</span>
+                    </span>
+                </div>
+                <div class="command-text">
+                    @if (IsTypedCorrectly())
+                    {
+                        <span class="typed-correct">@GetTypedPart()</span>
+                    }
+                    else
+                    {
+                        <span class="typed-incorrect">@GetTypedPart()</span>
+                    }
+                    <span class="remaining">@GetRemainingPart()</span>
+                    <span class="cursor @(cursorVisible ? "visible" : "")">|</span>
+                </div>
+                <div class="command-meta">
+                    <span class="length">[@CurrentCommand.Length chars]</span>
+                    <span class="difficulty">DAY @currentDay SPEED: x@(Math.Round(GetDaySpeedMultiplier(), 1))</span>
+                    <span class="inst-cmd">ROUND @currentRoundInDay/@roundsPerDay</span>
+                    <span class="points-bonus">POINTS: +@CalculateRoundPoints()</span>
+                </div>
+            </div>
+
+            <input @ref="inputRef"
+                   value="@UserInput"
+                   @oninput="OnInputChanged"
+                   @onkeydown="HandleInputKey"
+                   class="terminal-input"
+                   autocomplete="off"
+                   autocorrect="off"
+                   autocapitalize="off"
+                   spellcheck="false" />
+        }
+        else if (CurrentState == GameState.Jumpscare)
+        {
+            <div class="jumpscare-screen jumpscare-shake">
+                <div class="jumpscare-overlay"></div>
+                <div class="jumpscare-red-flash"></div>
+                <div class="failure-message">
+                    <p class="failure-line">SYSTEM BREACH!</p>
+                    <p class="failure-line">COGNITO-7 ASSUMES CONTROL</p>
+                    <p class="failure-line">AGENT @playerName TERMINATED</p>
+                    <p class="rounds-survived">Reached Day @currentDay - Round @currentRoundInDay</p>
+                    <p class="final-score">FINAL SCORE: @totalPoints</p>
+                    <button class="continue-btn" @onclick="ReturnToMenu">RETURN TO MENU</button>
+                </div>
+            </div>
+        }
+    </div>
+
+    <!-- 6-7 Meme Overlay with Click Challenge -->
+    @if (CurrentState == GameState.Meme6_7)
+    {
+        <div class="meme-overlay" @onclick="HandleMemeClick" @oncontextmenu="HandleMemeClick" @oncontextmenu:preventDefault>
+            <div class="meme-container">
+                <div class="meme-text glitch-text" data-text="SIX-SEVENNN!!!">SIX-SEVENNN!!!</div>
+                <div class="meme-subtext">COGNITIVE DISRUPTION PROTOCOL ACTIVATED</div>
+                <div class="meme-hands">✋🫱🫲🤚</div>
+                <div class="strength-bar-container">
+                    <div class="strength-bar-fill" style="width: @(memeClickStrength)%"></div>
+                </div>
+                <div class="strength-text">CLICK STRENGTH: @memeClickStrength%</div>
+                <div class="meme-instruction">CLICK ANYWHERE FAST TO DISABLE!</div>
+                <div class="meme-timer">Time remaining: @memeTimeRemaining seconds</div>
+            </div>
+        </div>
+    }
+
+    <!-- Controls -->
+    <div class="game-controls">
+        <button class="control-btn restart" @onclick="RestartGame">
+            <span class="btn-icon">⟳</span> RESTART INFILTRATION
+        </button>
+        <button class="control-btn menu" @onclick="ReturnToMenu">
+            <span class="btn-icon">⌂</span> ABORT MISSION
+        </button>
+        <div class="audio-control">
+            <button class="audio-btn" @onclick="ToggleAudio">
+                <span class="btn-icon">@(audioEnabled ? "🔊" : "🔇")</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Credits Section -->
+    <div class="credits">
+        <div class="credits-title">SYSTEM CREDITS</div>
+        <div class="credit-separator"></div>
+        <div class="credit-item">
+            <span class="credit-label">DEVELOPER:</span>
+            <span class="credit-name">Rez.dev</span>
+        </div>
+        <div class="credit-item">
+            <span class="credit-label">ARTIST:</span>
+            <span class="credit-name">Dandanoo</span>
+        </div>
+        <div class="credit-separator"></div>
+        <div class="credit-footer">
+            PANIC-TYPE HORROR TERMINAL v1.0 - 5-DAY CHALLENGE
+        </div>
+    </div>
+</div>
+
+@code {
+    // Game State
+    private GameState CurrentState = GameState.ThreatIncoming;
+    private string CurrentCommand = "";
+    private string UserInput = "";
+    private int TimerSeconds = 0;
+    private int currentDay = 1;
+    private int currentRoundInDay = 1;
+    private int systemIntegrity = 100;
+    private string currentThreatLevel = "LOW";
+    private int totalPoints = 0;
+    private int consecutiveSuccesses = 0;
+    
+    // Day Configuration
+    private int roundsPerDay = 25;
+    private Dictionary<int, DaySettings> daySettings = new Dictionary<int, DaySettings>();
+    
+    // Visual Effects
+    private bool flickerActive = false;
+    private bool cursorVisible = true;
+    private string playerName = "UNKNOWN";
+    private ElementReference inputRef;
+    
+    // Gameplay
+    private int threatTimer = 5;
+    private int heartbeatSpeed = 1000;
+    private bool audioEnabled = true;
+    private Random random = new();
+    
+    // Timers
+    private System.Threading.Timer? gameTimer;
+    private System.Threading.Timer? cursorTimer;
+    private System.Threading.Timer? entityResetTimer;
+    
+    // Entity tracking
+    private int mistakeCount = 0;
+    private int entityApproachLevel = 0;
+    private bool entityRetreating = false;
+    
+    // Meme challenge
+    private int memeClickStrength = 0;
+    private DateTime lastMemeClickTime = DateTime.MinValue;
+    private int memeClickCount = 0;
+    private int memeTimeRemaining = 10;
+    private System.Threading.Timer? memeStrengthTimer;
+    private System.Threading.Timer? memeCountdownTimer;
+
+    // Day Settings Class
+    private class DaySettings
+    {
+        public int DayNumber { get; set; }
+        public int Rounds { get; set; }
+        public double SpeedMultiplier { get; set; }
+        public int BaseCommandLength { get; set; }
+        public int MaxCommandLength { get; set; }
+        public int MemeChancePercent { get; set; }
+        public int EntityApproachSpeed { get; set; }
+        public string? VHSVideo { get; set; } = null!; // Made nullable
+        public string? DayDescription { get; set; } = null!; // Made nullable
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        playerName = await JS.InvokeAsync<string>("localStorage.getItem", "agentName") ?? "AGENT";
+        
+        // Initialize day settings
+        InitializeDaySettings();
+        
+        CurrentCommand = GenerateCommand();
+        TimerSeconds = CalculateRoundTime();
+        InitializeGame();
+    }
+    
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (firstRender && inputRef.Context != null)
+        {
+            await inputRef.FocusAsync();
+            await JS.InvokeVoidAsync("preventTabKey", inputRef);
+        }
+    }
+    
+    private void InitializeDaySettings()
+    {
+        // DAY 1: Introduction - Easiest
+        daySettings[1] = new DaySettings
+        {
+            DayNumber = 1,
+            Rounds = 2,
+            SpeedMultiplier = 1.0,
+            BaseCommandLength = 8,
+            MaxCommandLength = 15,
+            MemeChancePercent = 10,
+            EntityApproachSpeed = 3,
+            VHSVideo = "/sounds/vhs1.mp4",
+            DayDescription = "INITIAL INFILTRATION - AI AWARENESS MINIMAL"
+        };
+        
+        // DAY 2: Awakening - MEDIUM DIFFICULTY (EASIER THAN BEFORE)
+        daySettings[2] = new DaySettings
+        {
+            DayNumber = 2,
+            Rounds = 2,
+            SpeedMultiplier = 1.1, // Reduced from 1.3
+            BaseCommandLength = 10, // Reduced from 12
+            MaxCommandLength = 18, // Reduced from 20
+            MemeChancePercent = 15, // Reduced from 20
+            EntityApproachSpeed = 3, // Slower approach speed
+            VHSVideo = "/sounds/vhs2.mp4",
+            DayDescription = "COGNITO-7 AWAKENING - MODERATE PRESSURE"
+        };
+        
+        // DAY 3: Aggressive - Hard
+        daySettings[3] = new DaySettings
+        {
+            DayNumber = 3,
+            Rounds = 2,
+            SpeedMultiplier = 1.5,
+            BaseCommandLength = 14,
+            MaxCommandLength = 25,
+            MemeChancePercent = 30,
+            EntityApproachSpeed = 2,
+            VHSVideo = "/sounds/vhs3.mp4",
+            DayDescription = "AGGRESSIVE CONTAINMENT - ENTITY MANIFESTATION FREQUENT"
+        };
+        
+        // DAY 4: Nightmare - Very Hard
+        daySettings[4] = new DaySettings
+        {
+            DayNumber = 4,
+            Rounds = 2,
+            SpeedMultiplier = 2.0,
+            BaseCommandLength = 18,
+            MaxCommandLength = 30,
+            MemeChancePercent = 45,
+            EntityApproachSpeed = 1,
+            VHSVideo = "/sounds/vhs4.mp4",
+            DayDescription = "NIGHTMARE PROTOCOL - COGNITIVE BREAKDOWN IMMINENT"
+        };
+        
+        // DAY 5: Apocalypse - Extreme
+        daySettings[5] = new DaySettings
+        {
+            DayNumber = 5,
+            Rounds = 2,
+            SpeedMultiplier = 2.5,
+            BaseCommandLength = 22,
+            MaxCommandLength = 35,
+            MemeChancePercent = 60,
+            EntityApproachSpeed = 1,
+            VHSVideo = "/sounds/vhs5.mp4",
+            DayDescription = "APOCALYPSE SCENARIO - FINAL TRANSMISSION DECODING"
+        };
+        
+        roundsPerDay = daySettings[currentDay].Rounds;
+    }
+    
+    private void InitializeGame()
+    {
+        CurrentState = GameState.ThreatIncoming;
+        threatTimer = 5;
+        mistakeCount = 0;
+        entityApproachLevel = 0;
+        // DON'T reset totalPoints here - keep accumulating across days
+        consecutiveSuccesses = 0;
+        entityRetreating = false;
+        currentRoundInDay = 1;
+        
+        // Load day settings
+        roundsPerDay = daySettings[currentDay].Rounds;
+        
+        // Start ambient sound on game start if enabled
+        if (audioEnabled)
+        {
+            _ = JS.InvokeVoidAsync("toggleAmbient", true);
+        }
+        
+        // Start entity reset timer
+        entityResetTimer?.Dispose();
+        entityResetTimer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(() =>
+            {
+                if (CurrentState == GameState.TypingActive && entityApproachLevel > 0 && !entityRetreating)
+                {
+                    if (consecutiveSuccesses >= 2)
+                    {
+                        entityRetreating = true;
+                        StartEntityRetreat();
+                    }
+                }
+                StateHasChanged();
+            });
+        }, null, 3000, 3000);
+        
+        // Start threat incoming timer
+        gameTimer?.Dispose();
+        gameTimer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(() =>
+            {
+                threatTimer--;
+                if (threatTimer <= 0)
+                {
+                    StartTypingRound();
+                }
+                StateHasChanged();
+            });
+        }, null, 1000, 1000);
+        
+        // Start cursor blink timer
+        cursorTimer?.Dispose();
+        cursorTimer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(() =>
+            {
+                cursorVisible = !cursorVisible;
+                StateHasChanged();
+            });
+        }, null, 500, 500);
+        
+        // Initialize entity position
+        _ = UpdateEntityPosition();
+    }
+    
+    private async Task StartEntityRetreat()
+    {
+        while (entityApproachLevel > 0 && entityRetreating)
+        {
+            entityApproachLevel--;
+            await JS.InvokeVoidAsync("updateEntityPosition", entityApproachLevel);
+            
+            mistakeCount = entityApproachLevel * daySettings[currentDay].EntityApproachSpeed;
+            
+            await Task.Delay(1000);
+            
+            if (entityApproachLevel == 0)
+            {
+                entityRetreating = false;
+                consecutiveSuccesses = 0;
+                break;
+            }
+        }
+    }
+    
+        private void StartTypingRound()
+    {
+        gameTimer?.Dispose();
+        CurrentState = GameState.TypingActive;
+        UserInput = "";
+        entityRetreating = false;
+        
+        TimerSeconds = CalculateRoundTime();
+        
+        // Start round timer with heartbeat in last 5 seconds
+        gameTimer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(async () => // Add async here
+            {
+                TimerSeconds--;
+                
+                if (TimerSeconds <= 5 && TimerSeconds > 0 && audioEnabled)
+                {
+                    await JS.InvokeVoidAsync("playHeartbeat");
+                }
+                
+                if (TimerSeconds <= 0)
+                {
+                    _ = TriggerJumpscare();
+                }
+                StateHasChanged();
+            });
+        }, null, 1000, 1000);
+        
+        _ = CheckForMeme();
+        
+        _ = InvokeAsync(async () =>
+        {
+            await Task.Delay(100);
+            if (inputRef.Context != null)
+            {
+                await inputRef.FocusAsync();
+            }
+        });
+    }
+    
+    private async Task CheckForMeme()
+    {
+        var settings = daySettings[currentDay];
+        int memeChance = settings.MemeChancePercent;
+        int triggerTime = random.Next(3000, Math.Max(4000, 15000 - (currentRoundInDay * 200)));
+        
+        await Task.Delay(triggerTime);
+        
+        if (CurrentState == GameState.TypingActive && random.Next(100) < memeChance)
+        {
+            await TriggerMeme();
+        }
+    }
+    
+    private async Task TriggerMeme()
+    {
+        memeClickStrength = 0;
+        memeClickCount = 0;
+        memeTimeRemaining = Math.Max(5, 12 - (currentDay - 1));
+        
+        await InvokeAsync(() =>
+        {
+            CurrentState = GameState.Meme6_7;
+            StateHasChanged();
+        });
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("playMemeAudio");
+        }
+        
+        memeStrengthTimer?.Dispose();
+        memeStrengthTimer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(() =>
+            {
+                if (memeClickStrength > 0)
+                {
+                    memeClickStrength = Math.Max(0, memeClickStrength - (2 + currentDay));
+                }
+                StateHasChanged();
+            });
+        }, null, 300, 300);
+        
+        memeCountdownTimer?.Dispose();
+        memeCountdownTimer = new System.Threading.Timer(async _ => 
+        {
+            await InvokeAsync(() =>
+            {
+                memeTimeRemaining--;
+                if (memeTimeRemaining <= 0 && CurrentState == GameState.Meme6_7)
+                {
+                    _ = EndMeme(false);
+                }
+                StateHasChanged();
+            });
+        }, null, 1000, 1000);
+    }
+    
+    private async Task HandleMemeClick()
+    {
+        memeClickCount++;
+        
+        var now = DateTime.Now;
+        var timeSinceLastClick = (now - lastMemeClickTime).TotalMilliseconds;
+        lastMemeClickTime = now;
+        
+        int strengthIncrease = 0;
+        if (timeSinceLastClick < 2000)
+        {
+            if (timeSinceLastClick < 100) strengthIncrease = 15;
+            else if (timeSinceLastClick < 300) strengthIncrease = 10;
+            else if (timeSinceLastClick < 600) strengthIncrease = 7;
+            else if (timeSinceLastClick < 1000) strengthIncrease = 5;
+            else strengthIncrease = 2;
+        }
+        
+        strengthIncrease = Math.Max(1, strengthIncrease - (currentDay - 1));
+        memeClickStrength = Math.Min(100, memeClickStrength + strengthIncrease);
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("playKeypress");
+        }
+        
+        if (memeClickStrength >= 100)
+        {
+            await EndMeme(true);
+        }
+        
+        StateHasChanged();
+    }
+    
+    private async Task EndMeme(bool success)
+    {
+        memeStrengthTimer?.Dispose();
+        memeCountdownTimer?.Dispose();
+        
+        await InvokeAsync(() =>
+        {
+            if (CurrentState == GameState.Meme6_7)
+            {
+                CurrentState = GameState.TypingActive;
+                if (!success)
+                {
+                    systemIntegrity -= (15 + (currentDay * 5));
+                    _ = TriggerError();
+                }
+                else
+                {
+                    systemIntegrity = Math.Min(100, systemIntegrity + 5);
+                    totalPoints += 50 * currentDay;
+                }
+            }
+            StateHasChanged();
+        });
+        
+        _ = InvokeAsync(async () =>
+        {
+            await Task.Delay(100);
+            if (inputRef.Context != null)
+            {
+                await inputRef.FocusAsync();
+            }
+        });
+    }
+    
+    private async Task OnInputChanged(ChangeEventArgs e)
+    {
+        string newInput = e.Value?.ToString() ?? "";
+        
+        if (CurrentState != GameState.TypingActive)
+            return;
+        
+        if (!string.IsNullOrEmpty(newInput) && newInput.Length > UserInput.Length && audioEnabled)
+        {
+            await JS.InvokeVoidAsync("playKeypress");
+        }
+        
+        if (!string.IsNullOrEmpty(newInput) && newInput.Length > UserInput.Length)
+        {
+            bool hasError = false;
+            for (int i = UserInput.Length; i < newInput.Length; i++)
+            {
+                if (i >= CurrentCommand.Length || newInput[i] != CurrentCommand[i])
+                {
+                    hasError = true;
+                    break;
+                }
+            }
+            
+            if (hasError)
+            {
+                await TriggerError();
+            }
+        }
+        
+        UserInput = newInput;
+        
+        if (UserInput == CurrentCommand)
+        {
+            await CompleteRound();
+        }
+    }
+    
+    private async Task TriggerError()
+    {
+        mistakeCount++;
+        
+        // MISTAKE COST LOGIC - More forgiving on Day 2
+        if (currentDay == 2)
+        {
+            // More forgiving mistake penalty for Day 2
+            if (systemIntegrity > 60)
+            {
+                systemIntegrity -= 8;
+            }
+            else if (systemIntegrity > 15)
+            {
+                systemIntegrity = Math.Max(10, systemIntegrity - 8);
+            }
+            else
+            {
+                systemIntegrity = Math.Max(3, systemIntegrity - 2);
+            }
+        }
+        else
+        {
+            if (systemIntegrity > 50)
+            {
+                systemIntegrity -= 10;
+            }
+            else if (systemIntegrity > 15)
+            {
+                systemIntegrity = Math.Max(10, systemIntegrity - 10);
+            }
+            else
+            {
+                systemIntegrity = Math.Max(3, systemIntegrity - 3);
+            }
+        }
+        
+        flickerActive = true;
+        consecutiveSuccesses = 0;
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("playGlitch", 0.3 + (currentDay * 0.1));
+            await JS.InvokeVoidAsync("playStatic", 0.2 + (currentDay * 0.1));
+        }
+        
+        await UpdateEntityPosition();
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("playErrorAudio");
+        }
+        
+        if (systemIntegrity <= 0)
+        {
+            await TriggerJumpscare();
+            return;
+        }
+        
+        StateHasChanged();
+        await Task.Delay(200);
+        flickerActive = false;
+        StateHasChanged();
+    }
+    
+    private async Task UpdateEntityPosition()
+    {
+        int mistakesPerLevel = daySettings[currentDay].EntityApproachSpeed;
+        int newApproachLevel = Math.Min(mistakeCount / mistakesPerLevel, 6);
+        if (newApproachLevel > entityApproachLevel)
+        {
+            entityApproachLevel = newApproachLevel;
+            await JS.InvokeVoidAsync("updateEntityPosition", entityApproachLevel);
+        }
+    }
+    
+    private async Task CompleteRound()
+    {
+        int roundPoints = CalculateRoundPoints();
+        totalPoints += roundPoints;
+        consecutiveSuccesses++;
+        
+        currentRoundInDay++;
+        
+        // Check if day is complete
+        if (currentRoundInDay > roundsPerDay)
+        {
+            await CompleteDay();
+            return;
+        }
+        
+        UpdateDifficulty();
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("playGlitch", 0.2);
+        }
+        
+        await InvokeAsync(() =>
+        {
+            CurrentState = GameState.Resolved;
+            StateHasChanged();
+        });
+        
+        await Task.Delay(500);
+        
+        await InvokeAsync(() =>
+        {
+            CurrentCommand = GenerateCommand();
+            StartTypingRound();
+            StateHasChanged();
+        });
+    }
+    
+    private async Task CompleteDay()
+    {
+        // Stop current timers
+        gameTimer?.Dispose();
+        cursorTimer?.Dispose();
+        memeStrengthTimer?.Dispose();
+        memeCountdownTimer?.Dispose();
+        entityResetTimer?.Dispose();
+        
+        // Save progress
+        await SaveProgress();
+        
+        // Show VHS video for completed day
+        await ShowVHSVideo();
+    }
+    
+    private async Task ShowVHSVideo()
+    {
+        // Pause ambient music before showing VHS
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("pauseAmbientMusic");
+        }
+        
+        CurrentState = GameState.VHSPlayback;
+        StateHasChanged();
+        
+        // Wait for render
+        await Task.Delay(100);
+        
+        // Play VHS video
+        var vhsFile = daySettings[currentDay].VHSVideo;
+        await JS.InvokeVoidAsync("playVHSVideo", vhsFile);
+    }
+    
+    private async Task OnVHSCompleted()
+    {
+        // Stop VHS video and restart ambient music
+        await JS.InvokeVoidAsync("stopVHSVideo");
+        
+        // If this is Day 5, show the "You Survived!" modal instead of day complete screen
+        if (currentDay == 5)
+        {
+            // Don't restart ambient music - show survival modal in silence
+            CurrentState = GameState.Survived;
+            await SaveFinalScore();
+        }
+        else
+        {
+            // Resume ambient music for other days
+            if (audioEnabled)
+            {
+                await JS.InvokeVoidAsync("resumeAmbientMusic");
+            }
+            
+            // Show day complete screen
+            CurrentState = GameState.DayComplete;
+        }
+        StateHasChanged();
+    }
+    
+    private async Task SkipVHS()
+    {
+        // Stop VHS video and restart ambient music
+        await JS.InvokeVoidAsync("stopVHSVideo");
+        
+        // If this is Day 5, show the "You Survived!" modal instead of day complete screen
+        if (currentDay == 5)
+        {
+            // Don't restart ambient music - show survival modal in silence
+            CurrentState = GameState.Survived;
+            await SaveFinalScore();
+        }
+        else
+        {
+            // Resume ambient music for other days
+            if (audioEnabled)
+            {
+                await JS.InvokeVoidAsync("resumeAmbientMusic");
+            }
+            
+            // Show day complete screen
+            CurrentState = GameState.DayComplete;
+        }
+        StateHasChanged();
+    }
+    
+    private async Task ContinueToNextDay()
+    {
+        // Ensure ambient music is playing when moving to next day
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("toggleAmbient", true);
+        }
+        
+        if (currentDay < 5)
+        {
+            currentDay++;
+            currentRoundInDay = 1;
+            roundsPerDay = daySettings[currentDay].Rounds;
+            
+            // Reset to 100% integrity (DO NOT reset score - it accumulates)
+            systemIntegrity = 100;
+            
+            // Reset other stats
+            mistakeCount = 0;
+            entityApproachLevel = 0;
+            consecutiveSuccesses = 0;
+            
+            // Start next day
+            CurrentCommand = GenerateCommand();
+            InitializeGame();
+            StateHasChanged();
+        }
+        else
+        {
+            // Day 5 completed - show survival modal instead of returning to menu
+            await SaveFinalScore();
+            CurrentState = GameState.Survived;
+            StateHasChanged();
+        }
+    }
+    
+    private int CalculateRoundPoints()
+    {
+        int basePoints = 100 * currentDay;
+        int speedBonus = Math.Max(0, TimerSeconds) * (10 + (currentDay * 5));
+        int difficultyBonus = currentRoundInDay * (20 * currentDay);
+        int accuracyBonus = (systemIntegrity > 70) ? (50 * currentDay) : 0;
+        
+        return basePoints + speedBonus + difficultyBonus + accuracyBonus;
+    }
+    
+    private async Task TriggerJumpscare()
+    {
+        gameTimer?.Dispose();
+        cursorTimer?.Dispose();
+        memeStrengthTimer?.Dispose();
+        memeCountdownTimer?.Dispose();
+        entityResetTimer?.Dispose();
+        
+        await JS.InvokeVoidAsync("updateEntityPosition", 6);
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("stopHeartbeat");
+            await JS.InvokeVoidAsync("playStatic", 0.8 + (currentDay * 0.2));
+            await Task.Delay(100);
+            await JS.InvokeVoidAsync("playJumpscare");
+        }
+        
+        await InvokeAsync(() =>
+        {
+            CurrentState = GameState.Jumpscare;
+            StateHasChanged();
+        });
+        
+        await SaveScore();
+    }
+    
+    private void UpdateDifficulty()
+    {
+        var settings = daySettings[currentDay];
+        // More generous heartbeat on Day 2
+        heartbeatSpeed = currentDay == 2 
+            ? Math.Max(200, 1200 - (currentRoundInDay * (20 * currentDay)))
+            : Math.Max(100, 1000 - (currentRoundInDay * (30 * currentDay)));
+        
+        // More forgiving threat levels on Day 2
+        int threatThreshold;
+        if (currentDay == 2)
+        {
+            threatThreshold = 10; // Higher threshold for Day 2
+        }
+        else
+        {
+            threatThreshold = 8 - currentDay;
+        }
+        
+        if (currentRoundInDay > threatThreshold * 3)
+        {
+            currentThreatLevel = "CRITICAL";
+        }
+        else if (currentRoundInDay > threatThreshold * 2)
+        {
+            currentThreatLevel = "HIGH";
+        }
+        else if (currentRoundInDay > threatThreshold)
+        {
+            currentThreatLevel = "MEDIUM";
+        }
+        else
+        {
+            currentThreatLevel = "LOW";
+        }
+    }
+    
+    private string GenerateCommand()
+    {
+        var settings = daySettings[currentDay];
+        int baseLength = settings.BaseCommandLength;
+        int maxLength = settings.MaxCommandLength;
+        
+        // Less aggressive scaling on Day 2
+        int roundAdjustment = (currentRoundInDay * 2) / roundsPerDay;
+        if (currentDay == 2)
+        {
+            roundAdjustment = (currentRoundInDay * 1) / roundsPerDay; // Slower scaling
+        }
+        
+        baseLength += roundAdjustment;
+        maxLength += roundAdjustment * 2;
+        
+        var technicalCommands = new[]
+        {
+            "sudo", "kill", "access", "firewall", "encrypt", 
+            "decrypt", "override", "protocol", "execute", "terminate",
+            "system", "admin", "root", "security", "breach",
+            "quantum", "neural", "synapse", "cortex", "limbic",
+            "amygdala", "hippocampus", "neurotransmitter", "dopamine", "serotonin"
+        };
+        
+        var brainrotCommands = new[]
+        {
+            "skibidi", "tungtung", "sahur", "gyatt", "rizz",
+            "sigma", "fanum", "tax", "ohio", "grimace",
+            "skibiditoilet", "bussin", "bussinbussin", "yapping",
+            "chungus", "amogus", "sus", "imposter", "vent",
+            "brainrot", "cognitive", "dissonance", "meme", "virus"
+        };
+        
+        var separators = new[] { "_", "-", ".", ":", "|", "~", "#", "@", "%", "^" };
+        
+        string command = "";
+        
+        // Less brainrot on Day 2
+        int brainrotChance = currentDay == 2 ? 15 : (10 + (currentDay * 15));
+        bool useBrainrot = random.Next(100) < brainrotChance;
+        var commandPool = useBrainrot ? brainrotCommands : technicalCommands;
+        
+        int parts;
+        if (currentDay == 1) parts = random.Next(1, 3);
+        else if (currentDay == 2) parts = random.Next(1, 3); // Simpler commands for Day 2
+        else if (currentDay <= 3) parts = random.Next(2, 4);
+        else parts = random.Next(3, 6);
+        
+        if (useBrainrot && random.Next(100) < (currentDay == 2 ? 20 : (30 + (currentDay * 10))))
+        {
+            var brainrotPhrases = new[]
+            {
+                "skibidi_toilet_",
+                "tungtung_sahur_",
+                "gyatt_rizz_",
+                "sigma_fanum_tax_",
+                "ohio_grimace_",
+                "cognitive_dissonance_",
+                "neural_meme_virus_",
+                "brainrot_synapse_"
+            };
+            command = brainrotPhrases[random.Next(brainrotPhrases.Length)];
+            parts = 1;
+        }
+        
+        for (int i = 0; i < parts; i++)
+        {
+            command += commandPool[random.Next(commandPool.Length)];
+            if (i < parts - 1)
+            {
+                command += separators[random.Next(separators.Length)];
+            }
+        }
+        
+        // Less numbers on Day 2
+        int numberChance = currentDay == 2 ? 30 : (40 + (currentDay * 10));
+        if (random.Next(100) < numberChance)
+        {
+            if (random.Next(100) < 60)
+            {
+                command += random.Next(10, 999).ToString(); // Smaller numbers on Day 2
+            }
+            else
+            {
+                command += separators[random.Next(separators.Length)] + 
+                           random.Next(100, 999).ToString();
+            }
+        }
+        
+        // Less special sequences on Day 2
+        int specialSequenceChance = currentDay == 2 ? 10 : (20 + (currentDay * 10));
+        if (random.Next(100) < specialSequenceChance)
+        {
+            var specialSequences = new[] { "666", "777", "420", "69", "1337", "6666", "7777", "1984" };
+            command += separators[random.Next(separators.Length)] + 
+                       specialSequences[random.Next(specialSequences.Length)];
+        }
+        
+        // Less case switching on Day 2
+        int caseSwitchChance = currentDay == 2 ? 10 : (30 + (currentDay * 10));
+        if (currentDay > 1 && random.Next(100) < caseSwitchChance)
+        {
+            char[] chars = command.ToCharArray();
+            for (int i = 0; i < chars.Length; i++)
+            {
+                if (random.Next(100) < (currentDay == 2 ? 10 : (20 + (currentDay * 5))))
+                {
+                    chars[i] = char.IsUpper(chars[i]) ? 
+                               char.ToLower(chars[i]) : 
+                               char.ToUpper(chars[i]);
+                }
+            }
+            command = new string(chars);
+        }
+        
+        // No special chars on Day 2
+        if (currentDay > 2 && random.Next(100) < (currentDay == 2 ? 0 : (30 + (currentDay * 10))))
+        {
+            var specialChars = new[] { "!", "@", "#", "$", "%", "^", "&", "*", "(", ")", "[", "]", "{", "}" };
+            command += specialChars[random.Next(specialChars.Length)];
+        }
+        
+        // No leetspeak on Day 2
+        if (currentDay > 3 && random.Next(100) < 40)
+        {
+            command = command.Replace('a', '4')
+                            .Replace('e', '3')
+                            .Replace('i', '1')
+                            .Replace('o', '0')
+                            .Replace('s', '5');
+        }
+        
+        if (command.Length > maxLength)
+        {
+            command = command.Substring(0, maxLength);
+        }
+        
+        return command;
+    }
+    
+    private int CalculateRoundTime()
+    {
+        // CHANGED: Make Days 3-5 have 20 seconds
+        int baseTime = 15; // Default for Days 1-2
+        
+        if (currentDay >= 3 && currentDay <= 5)
+        {
+            baseTime = 20; // 20 seconds for Days 3-5
+        }
+        
+        return Math.Max(8, baseTime - (Math.Max(0, currentDay - 2))); // Slight reduction after Day 2
+    }
+    
+    private double GetDaySpeedMultiplier()
+    {
+        return daySettings[currentDay].SpeedMultiplier + (currentRoundInDay * 0.05);
+    }
+    
+    private string GetNextDayDifficulty()
+    {
+        if (currentDay < 5)
+        {
+            int increase = (int)((daySettings[currentDay + 1].SpeedMultiplier / daySettings[currentDay].SpeedMultiplier - 1) * 100);
+            return increase.ToString();
+        }
+        return "0";
+    }
+    
+    private async Task SaveProgress()
+    {
+        var progress = new
+        {
+            player = playerName,
+            currentDay = currentDay,
+            currentRound = currentRoundInDay,
+            totalScore = totalPoints,
+            integrity = systemIntegrity,
+            timestamp = DateTime.UtcNow
+        };
+        
+        await JS.InvokeVoidAsync("localStorage.setItem", "gameProgress", 
+            System.Text.Json.JsonSerializer.Serialize(progress));
+    }
+    
+    private async Task SaveScore()
+    {
+        var score = new
+        {
+            player = playerName,
+            day = currentDay,
+            round = currentRoundInDay,
+            score = totalPoints,
+            integrity = systemIntegrity,
+            mistakes = mistakeCount,
+            timestamp = DateTime.UtcNow
+        };
+        
+        await JS.InvokeVoidAsync("localStorage.setItem", "lastScore", 
+            System.Text.Json.JsonSerializer.Serialize(score));
+    }
+    
+    private async Task SaveFinalScore()
+    {
+        var finalScore = new
+        {
+            player = playerName,
+            completedDays = 5,
+            finalScore = totalPoints,
+            timestamp = DateTime.UtcNow,
+            achievement = "COGNITO-7 NEUTRALIZED"
+        };
+        
+        await JS.InvokeVoidAsync("localStorage.setItem", "finalScore", 
+            System.Text.Json.JsonSerializer.Serialize(finalScore));
+    }
+    
+    private void RestartGame()
+    {
+        Navigation.NavigateTo("/typing", forceLoad: true);
+    }
+    
+    private void ReturnToMenu()
+    {
+        Navigation.NavigateTo("/");
+    }
+    
+    private async Task ToggleAudio()
+    {
+        audioEnabled = !audioEnabled;
+        
+        if (audioEnabled)
+        {
+            await JS.InvokeVoidAsync("toggleAmbient", true);
+        }
+        else
+        {
+            await JS.InvokeVoidAsync("toggleAmbient", false);
+            await JS.InvokeVoidAsync("stopHeartbeat");
+        }
+        
+        StateHasChanged();
+    }
+    
+    // Helper methods for UI
+    private bool IsTypedCorrectly()
+    {
+        if (string.IsNullOrEmpty(UserInput) || string.IsNullOrEmpty(CurrentCommand))
+            return true;
+        
+        if (UserInput.Length > CurrentCommand.Length)
+            return false;
+        
+        for (int i = 0; i < UserInput.Length; i++)
+        {
+            if (UserInput[i] != CurrentCommand[i])
+                return false;
+        }
+        
+        return true;
+    }
+    
+    private string GetTypedPart()
+    {
+        if (string.IsNullOrEmpty(UserInput) || string.IsNullOrEmpty(CurrentCommand))
+            return "";
+        
+        if (UserInput.Length >= CurrentCommand.Length)
+            return CurrentCommand;
+        
+        return CurrentCommand.Substring(0, UserInput.Length);
+    }
+    
+    private string GetRemainingPart()
+    {
+        if (string.IsNullOrEmpty(UserInput) || string.IsNullOrEmpty(CurrentCommand))
+            return CurrentCommand;
+        
+        if (UserInput.Length >= CurrentCommand.Length)
+            return "";
+        
+        return CurrentCommand.Substring(UserInput.Length);
+    }
+    
+    private string GetScreenEffects()
+    {
+        return flickerActive ? "flicker-extreme" : "";
+    }
+    
+    private string GetScoreClass()
+    {
+        if (totalPoints > 10000)
+            return "score-godlike";
+        else if (totalPoints > 5000)
+            return "score-high";
+        else if (totalPoints > 2000)
+            return "score-medium";
+        else
+            return "score-low";
+    }
+    
+    private string GetIntegrityClass()
+    {
+        if (systemIntegrity > 70)
+            return "integrity-high";
+        else if (systemIntegrity > 30)
+            return "integrity-medium";
+        else
+            return "integrity-low";
+    }
+    
+    private string GetThreatClass()
+    {
+        if (currentThreatLevel == "CRITICAL")
+            return "threat-critical";
+        else if (currentThreatLevel == "HIGH")
+            return "threat-high";
+        else if (currentThreatLevel == "MEDIUM")
+            return "threat-medium";
+        else
+            return "threat-low";
+    }
+    
+    private string GetTimerClass()
+    {
+        if (TimerSeconds < 3)
+            return "timer-critical";
+        else if (TimerSeconds < 6)
+            return "timer-warning";
+        else
+            return "timer-normal";
+    }
+    
+    private void HandleGlobalKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape")
+        {
+            ReturnToMenu();
+        }
+    }
+    
+    private void HandleInputKey(KeyboardEventArgs e)
+    {
+        if (e.Key == "Enter" && UserInput == CurrentCommand)
+        {
+            _ = CompleteRound();
+        }
+    }
+    
+    public void Dispose()
+    {
+        gameTimer?.Dispose();
+        cursorTimer?.Dispose();
+        memeStrengthTimer?.Dispose();
+        memeCountdownTimer?.Dispose();
+        entityResetTimer?.Dispose();
+        
+        _ = JS.InvokeVoidAsync("stopHeartbeat");
+        _ = JS.InvokeVoidAsync("stopVHSVideo");
+    }
+    
+    private enum GameState
+    {
+        ThreatIncoming,
+        TypingActive,
+        Meme6_7,
+        Resolved,
+        Jumpscare,
+        VHSPlayback,
+        DayComplete,
+        Survived  // NEW STATE: For the "You Survived!" modal
+    }
+}

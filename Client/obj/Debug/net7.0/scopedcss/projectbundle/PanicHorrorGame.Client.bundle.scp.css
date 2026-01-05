@@ -1,0 +1,7 @@
+/* /Shared/MainLayout.razor.rz.scp.css */
+
+
+/* Hide all default Blazor elements */
+.sidebar[b-ukxd7cz1zf], .top-row[b-ukxd7cz1zf], .navbar[b-ukxd7cz1zf], .navbar-toggler[b-ukxd7cz1zf], .nav-scrollable[b-ukxd7cz1zf] {
+    display: none !important;
+}

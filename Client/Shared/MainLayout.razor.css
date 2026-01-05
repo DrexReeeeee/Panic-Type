@@ -1,0 +1,6 @@
+
+
+/* Hide all default Blazor elements */
+.sidebar, .top-row, .navbar, .navbar-toggler, .nav-scrollable {
+    display: none !important;
+}

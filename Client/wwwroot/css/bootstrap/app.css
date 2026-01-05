@@ -1,0 +1,13 @@
+.flicker {
+    animation: flickerAnimation 0.2s;
+}
+
+@keyframes flickerAnimation {
+    0% { background-color: black; color: white; }
+    50% { background-color: white; color: black; }
+    100% { background-color: black; color: white; }
+}
+
+input {
+    padding: 5px;
+}

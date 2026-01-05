@@ -1,0 +1,149 @@
+{
+  "Files": [
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\bin\\Debug\\net7.0\\wwwroot\\_framework\\blazor.webassembly.js",
+      "PackagePath": "staticwebassets\\_framework\\blazor.webassembly.js"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\obj\\Debug\\net7.0\\compressed\\68pehydcml.gz",
+      "PackagePath": "staticwebassets\\_framework\\blazor.webassembly.js.gz"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\obj\\Debug\\net7.0\\scopedcss\\bundle\\PanicHorrorGame.Client.styles.css",
+      "PackagePath": "staticwebassets\\PanicHorrorGame.Client.styles.css"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\app.css",
+      "PackagePath": "staticwebassets\\css\\app.css"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\bootstrap\\app.css",
+      "PackagePath": "staticwebassets\\css\\bootstrap\\app.css"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\bootstrap\\bootstrap.min.css",
+      "PackagePath": "staticwebassets\\css\\bootstrap\\bootstrap.min.css"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\bootstrap\\bootstrap.min.css.map",
+      "PackagePath": "staticwebassets\\css\\bootstrap\\bootstrap.min.css.map"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\FONT-LICENSE",
+      "PackagePath": "staticwebassets\\css\\open-iconic"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\ICON-LICENSE",
+      "PackagePath": "staticwebassets\\css\\open-iconic"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\README.md",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\README.md"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\font\\css\\open-iconic-bootstrap.min.css",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\font\\css\\open-iconic-bootstrap.min.css"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\font\\fonts\\open-iconic.eot",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\font\\fonts\\open-iconic.eot"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\font\\fonts\\open-iconic.otf",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\font\\fonts\\open-iconic.otf"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\font\\fonts\\open-iconic.svg",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\font\\fonts\\open-iconic.svg"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\font\\fonts\\open-iconic.ttf",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\font\\fonts\\open-iconic.ttf"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\css\\open-iconic\\font\\fonts\\open-iconic.woff",
+      "PackagePath": "staticwebassets\\css\\open-iconic\\font\\fonts\\open-iconic.woff"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\favicon.png",
+      "PackagePath": "staticwebassets\\favicon.png"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\icon-192.png",
+      "PackagePath": "staticwebassets\\icon-192.png"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\index.html",
+      "PackagePath": "staticwebassets\\index.html"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\ambient.mp3",
+      "PackagePath": "staticwebassets\\sounds\\ambient.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\glitch.mp3",
+      "PackagePath": "staticwebassets\\sounds\\glitch.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\heartbeat.mp3",
+      "PackagePath": "staticwebassets\\sounds\\heartbeat.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\jumpscare.mp3",
+      "PackagePath": "staticwebassets\\sounds\\jumpscare.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\keypress.mp3",
+      "PackagePath": "staticwebassets\\sounds\\keypress.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\mistake.mp3",
+      "PackagePath": "staticwebassets\\sounds\\mistake.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\six-seven.mp3",
+      "PackagePath": "staticwebassets\\sounds\\six-seven.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\static.mp3",
+      "PackagePath": "staticwebassets\\sounds\\static.mp3"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\vhs1.mp4",
+      "PackagePath": "staticwebassets\\sounds\\vhs1.mp4"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\vhs2.mp4",
+      "PackagePath": "staticwebassets\\sounds\\vhs2.mp4"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\vhs3.mp4",
+      "PackagePath": "staticwebassets\\sounds\\vhs3.mp4"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\vhs4.mp4",
+      "PackagePath": "staticwebassets\\sounds\\vhs4.mp4"
+    },
+    {
+      "Id": "C:\\Users\\Nacu\\PanicHorrorGame\\Client\\wwwroot\\sounds\\vhs5.mp4",
+      "PackagePath": "staticwebassets\\sounds\\vhs5.mp4"
+    },
+    {
+      "Id": "obj\\Debug\\net7.0\\staticwebassets\\msbuild.PanicHorrorGame.Client.Microsoft.AspNetCore.StaticWebAssets.props",
+      "PackagePath": "build\\Microsoft.AspNetCore.StaticWebAssets.props"
+    },
+    {
+      "Id": "obj\\Debug\\net7.0\\staticwebassets\\msbuild.build.PanicHorrorGame.Client.props",
+      "PackagePath": "build\\PanicHorrorGame.Client.props"
+    },
+    {
+      "Id": "obj\\Debug\\net7.0\\staticwebassets\\msbuild.buildMultiTargeting.PanicHorrorGame.Client.props",
+      "PackagePath": "buildMultiTargeting\\PanicHorrorGame.Client.props"
+    },
+    {
+      "Id": "obj\\Debug\\net7.0\\staticwebassets\\msbuild.buildTransitive.PanicHorrorGame.Client.props",
+      "PackagePath": "buildTransitive\\PanicHorrorGame.Client.props"
+    }
+  ],
+  "ElementsToRemove": []
+}
