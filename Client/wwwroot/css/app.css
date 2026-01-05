@@ -2895,7 +2895,7 @@ html, body {
     transform: translateY(-1px);
 }
 
-/* Additional scary effects */
+
 .whisper-audio {
     position: absolute;
     width: 0;
@@ -2903,7 +2903,7 @@ html, body {
     opacity: 0;
 }
 
-/* Animations */
+
 @keyframes textGlitch {
     0% { transform: translate(0); }
     20% { transform: translate(-1px, 1px); }
@@ -2933,13 +2933,13 @@ html, body {
     100% { transform: translateY(100%); }
 }
 
-/* Subtle breathing effect on the modal */
+
 @keyframes modalBreath {
     0%, 100% { transform: scale(1); }
     50% { transform: scale(1.002); }
 }
 
-/* Make sure fadeIn animation exists */
+
 @keyframes fadeIn {
     from { opacity: 0; }
     to { opacity: 1; }
@@ -2985,7 +2985,6 @@ html, body {
     background: rgba(255, 0, 0, 0.7);
 }
 
-/* Ensure content doesn't overflow on very small screens */
 @media (max-height: 600px) {
     .survived-modal-container {
         max-height: 85vh;
